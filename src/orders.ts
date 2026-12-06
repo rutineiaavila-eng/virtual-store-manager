@@ -199,6 +199,10 @@ export class Pedidos {
                 throw new Error("Este pedido já foi cancelado.");
             }
 
+            if (pedido.rows[0].status === "paid") {
+                throw new Error("Não é possível cancelar um pedido já pago.");
+            }
+
             // Consulta os produtos do pedido
             const itens = await banco.query(
                 `SELECT product_id, quantity
