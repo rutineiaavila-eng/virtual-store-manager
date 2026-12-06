@@ -1,0 +1,31 @@
+
+{
+  "name": "gerenciador-loja-virtual",
+  "version": "1.0.0",
+  "description": "Sistema de gerenciamento de uma loja virtual desenvolvido com Node.js, TypeScript e PostgreSQL.",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "build": "tsc",
+    "start": "node dist/main.js"
+  },
+  "keywords": [
+    "nodejs",
+    "typescript",
+    "postgresql",
+    "loja-virtual"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

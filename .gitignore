@@ -1,0 +1,16 @@
+# Dependências
+node_modules/
+
+# Arquivos compilados
+dist/
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Arquivos de log
+*.log
+
+# Arquivos temporários
+*.tmp
