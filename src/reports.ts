@@ -3,8 +3,14 @@ import { conexao } from "./database.js";
 // Classe responsável pelos relatórios da loja
 export class Relatorios {
 
+    private limite: number;
+
+    constructor(limite: number = 5) {
+        this.limite = limite;
+    }
+
     // Produtos com estoque disponível
-    async produtosComEstoque(): Promise<void> {
+    public async produtosComEstoque(): Promise<void> {
         const resultado = await conexao.query(`
             SELECT
                 p.id,
@@ -22,7 +28,7 @@ export class Relatorios {
     }
 
     // Produtos sem estoque
-    async produtosSemEstoque(): Promise<void> {
+    public async produtosSemEstoque(): Promise<void> {
         const resultado = await conexao.query(`
             SELECT
                 p.id,
@@ -39,7 +45,7 @@ export class Relatorios {
     }
 
     // Total de pedidos e valor gasto por cliente
-    async pedidosPorCliente(): Promise<void> {
+    public async pedidosPorCliente(): Promise<void> {
         const resultado = await conexao.query(`
             SELECT
                 c.id,
@@ -60,7 +66,7 @@ export class Relatorios {
     }
 
     // Quantidade vendida por produto
-    async vendasPorProduto(): Promise<void> {
+    public async vendasPorProduto(): Promise<void> {
         const resultado = await conexao.query(`
             SELECT
                 p.id,
@@ -81,7 +87,7 @@ export class Relatorios {
     }
 
     // Pedidos pendentes de pagamento
-    async pedidosPendentes(): Promise<void> {
+    public async pedidosPendentes(): Promise<void> {
         const resultado = await conexao.query(`
             SELECT
                 o.id AS pedido,
@@ -96,6 +102,26 @@ export class Relatorios {
         `);
 
         console.log("\nPedidos pendentes de pagamento:");
+        console.table(resultado.rows);
+    }
+
+    // Produtos mais vendidos
+    public async produtosMaisVendidos(): Promise<void> {
+        const resultado = await conexao.query(`
+            SELECT
+                p.id,
+                p.name AS produto,
+                SUM(oi.quantity) AS quantidade_vendida
+            FROM products p
+            INNER JOIN order_items oi ON oi.product_id = p.id
+            INNER JOIN orders o ON o.id = oi.order_id
+            WHERE o.status = 'paid'
+            GROUP BY p.id, p.name
+            ORDER BY quantidade_vendida DESC, p.id
+            LIMIT $1
+        `, [this.limite]);
+
+        console.log(`\n${this.limite} produtos mais vendidos:`);
         console.table(resultado.rows);
     }
 }

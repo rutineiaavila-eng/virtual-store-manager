@@ -23,11 +23,13 @@ export class Pedidos {
         const banco = await conexao.connect();
 
         try {
-            if (!pedido.items || pedido.items.length === 0) {
-                throw new Error("O pedido deve possuir pelo menos um produto.");
-            }
-
             await banco.query("BEGIN");
+
+            if (!pedido.items || pedido.items.length === 0) {
+                throw new Error(
+                    "O pedido deve possuir pelo menos um produto."
+                );
+            }
 
             // Verifica se o cliente existe
             const cliente = await banco.query(
@@ -52,32 +54,14 @@ export class Pedidos {
 
             // Verifica os produtos e atualiza o estoque
             for (const item of pedido.items) {
+
                 if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
-                    throw new Error("A quantidade deve ser um número inteiro positivo.");
-                }
-
-                // Bloqueia o registro do estoque durante a operação
-                const estoque = await banco.query(
-                    `SELECT quantity
-                     FROM stock
-                     WHERE product_id = $1
-                     FOR UPDATE`,
-                    [item.product_id]
-                );
-
-                if (estoque.rowCount === 0) {
                     throw new Error(
-                        `Produto ${item.product_id} não possui estoque cadastrado.`
+                        "A quantidade deve ser um número inteiro positivo."
                     );
                 }
 
-                if (estoque.rows[0].quantity < item.quantity) {
-                    throw new Error(
-                        `Estoque insuficiente para o produto ${item.product_id}.`
-                    );
-                }
-
-                // Consulta o preço atual do produto
+                // Verifica a existência e o preço do produto
                 const produto = await banco.query(
                     "SELECT price FROM products WHERE id = $1",
                     [item.product_id]
@@ -86,6 +70,24 @@ export class Pedidos {
                 if (produto.rowCount === 0) {
                     throw new Error(
                         `Produto ${item.product_id} não encontrado.`
+                    );
+                }
+
+                // Bloqueia o estoque durante a operação
+                const estoque = await banco.query(
+                    `SELECT quantity
+                     FROM stock
+                     WHERE product_id = $1
+                     FOR UPDATE`,
+                    [item.product_id]
+                );
+
+                if (
+                    estoque.rowCount === 0 ||
+                    estoque.rows[0].quantity < item.quantity
+                ) {
+                    throw new Error(
+                        `Estoque insuficiente para o produto ${item.product_id}.`
                     );
                 }
 
@@ -133,8 +135,8 @@ export class Pedidos {
 
         } catch (erro) {
             await banco.query("ROLLBACK");
-            console.error("Erro ao cadastrar pedido:", erro);
             throw erro;
+
         } finally {
             banco.release();
         }
@@ -171,9 +173,29 @@ export class Pedidos {
             );
 
             return resultado.rows as Pedido[];
+
         } catch (erro) {
-            console.error("Erro ao consultar pedidos:", erro);
             throw erro;
+        }
+    }
+
+    // Exibir os pedidos e seus respectivos produtos
+    async exibirPedidos(): Promise<void> {
+        const lista = await this.listar();
+
+        if (lista.length === 0) {
+            console.log("Nenhum pedido cadastrado.");
+            return;
+        }
+
+        for (const pedido of lista) {
+            const { items, ...dadosPedido } = pedido;
+
+            console.log(`\nPedido: ${pedido.id}`);
+            console.table([dadosPedido]);
+
+            console.log("Produtos do pedido:");
+            console.table(items);
         }
     }
 
@@ -202,7 +224,9 @@ export class Pedidos {
             }
 
             if (pedido.rows[0].status === "paid") {
-                throw new Error("Não é possível cancelar um pedido já pago.");
+                throw new Error(
+                    "Não é possível cancelar um pedido já pago."
+                );
             }
 
             // Consulta os produtos do pedido
@@ -243,8 +267,8 @@ export class Pedidos {
 
         } catch (erro) {
             await banco.query("ROLLBACK");
-            console.error("Erro ao cancelar pedido:", erro);
             throw erro;
+
         } finally {
             banco.release();
         }
