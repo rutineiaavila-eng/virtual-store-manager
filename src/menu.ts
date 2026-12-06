@@ -226,6 +226,7 @@ async function executarSistema(): Promise<void> {
                         }
 
                         const product_id = Number(resposta);
+
                         if (!Number.isInteger(product_id) || product_id <= 0) {
                             throw new Error("ID de produto inválido.");
                         }
@@ -243,8 +244,7 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "13": {
-                    const resultado = await pedidos.listar();
-                    console.table(resultado);
+                    await pedidos.exibirPedidos();
                     break;
                 }
 
@@ -289,6 +289,7 @@ async function executarSistema(): Promise<void> {
                 default:
                     console.log("Opção inválida. Tente novamente.");
             }
+
         } catch (erro) {
             console.error(
                 "Não foi possível executar a operação:",
@@ -304,8 +305,10 @@ async function iniciarSistema(): Promise<void> {
         console.log("Iniciando o Gerenciador de Loja Virtual...");
         await testarConexao();
         await executarSistema();
+
     } catch (erro) {
         console.error("Erro ao iniciar o sistema:", erro);
+
     } finally {
         terminal.close();
         await conexao.end();

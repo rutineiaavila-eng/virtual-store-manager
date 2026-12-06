@@ -12,12 +12,13 @@ const produtos = new Produtos();
 const inventario = new Inventario();
 const pedidos = new Pedidos();
 const pagamentos = new Pagamentos();
-const relatorios = new Relatorios();
+const relatorios = new Relatorios(5);
 
 // Demonstração das funcionalidades do sistema
 async function iniciarSistema(): Promise<void> {
     try {
-        console.log("\nGERENCIADOR DE LOJA VIRTUAL");
+        console.log("\nVIRTUAL STORE MANAGER");
+        console.log("Gerenciador de Loja Virtual");
         console.log("Demonstração das funcionalidades\n");
 
         await testarConexao();
@@ -148,13 +149,54 @@ async function iniciarSistema(): Promise<void> {
             ]
         });
 
-        // 13. Cancelamento de pedido
-        console.log("\n13. Cancelamento de pedido");
+        console.log("\nEstoque após os pedidos:");
+        console.table(await inventario.listar());
+
+        // 13. Teste de estoque insuficiente
+        console.log("\n13. Pedido com estoque insuficiente");
+
+        let pedidoRecusado = false;
+
+        try {
+            await pedidos.cadastrar({
+                client_id: clienteId,
+                items: [
+                    {
+                        product_id: tecladoId,
+                        quantity: 100
+                    }
+                ]
+            });
+
+        } catch (erro) {
+            if (
+                erro instanceof Error &&
+                erro.message.toLowerCase().includes("estoque insuficiente")
+            ) {
+                pedidoRecusado = true;
+                console.log("Pedido recusado:", erro.message);
+            } else {
+                throw erro;
+            }
+        }
+
+        if (!pedidoRecusado) {
+            throw new Error("O teste de estoque insuficiente falhou.");
+        }
+
+        console.log("\nEstoque após a tentativa de pedido:");
+        console.table(await inventario.listar());
+
+        // 14. Cancelamento de pedido
+        console.log("\n14. Cancelamento de pedido");
 
         await pedidos.cancelar(pedidoCancelamento);
 
-        // 14. Registro de pagamento
-        console.log("\n14. Registro de pagamento");
+        console.log("\nEstoque após o cancelamento:");
+        console.table(await inventario.listar());
+
+        // 15. Registro de pagamento
+        console.log("\n15. Registro de pagamento");
 
         await pagamentos.registrar({
             order_id: pedidoPagamento,
@@ -162,29 +204,30 @@ async function iniciarSistema(): Promise<void> {
             amount: 180.00
         });
 
-        // 15. Listagem de pedidos
-        console.log("\n15. Listagem de pedidos");
+        // 16. Listagem de pedidos
+        console.log("\n16. Listagem de pedidos");
 
-        console.table(await pedidos.listar());
+        await pedidos.exibirPedidos();
 
-        // 16. Listagem de pagamentos
-        console.log("\n16. Listagem de pagamentos");
+        // 17. Listagem de pagamentos
+        console.log("\n17. Listagem de pagamentos");
 
         console.table(await pagamentos.listar());
 
-        // 17. Estoque final
-        console.log("\n17. Estoque final");
+        // 18. Estoque final
+        console.log("\n18. Estoque final");
 
         console.table(await inventario.listar());
 
-        // 18. Relatórios
-        console.log("\n18. Relatórios gerenciais");
+        // 19. Relatórios
+        console.log("\n19. Relatórios gerenciais");
 
         await relatorios.produtosComEstoque();
         await relatorios.produtosSemEstoque();
         await relatorios.pedidosPorCliente();
         await relatorios.vendasPorProduto();
         await relatorios.pedidosPendentes();
+        await relatorios.produtosMaisVendidos();
 
         console.log("\nDemonstração concluída com sucesso.");
 
