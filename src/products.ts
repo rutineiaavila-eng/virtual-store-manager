@@ -12,11 +12,12 @@ export interface Produto {
 export class Produtos {
 
     // Cadastrar um novo produto
-    async cadastrar(produto: Produto): Promise<void> {
+    async cadastrar(produto: Produto): Promise<number> {
         try {
-            await conexao.query(
+            const resultado = await conexao.query(
                 `INSERT INTO products (name, description, price)
-                 VALUES ($1, $2, $3)`,
+                 VALUES ($1, $2, $3)
+                 RETURNING id`,
                 [
                     produto.name,
                     produto.description ?? null,
@@ -25,6 +26,8 @@ export class Produtos {
             );
 
             console.log("Produto cadastrado com sucesso!");
+            return resultado.rows[0].id;
+
         } catch (erro) {
             console.error("Erro ao cadastrar produto:", erro);
             throw erro;

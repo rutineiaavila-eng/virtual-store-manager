@@ -19,7 +19,7 @@ export interface Pedido {
 export class Pedidos {
 
     // Cadastrar um novo pedido
-    async cadastrar(pedido: Pedido): Promise<void> {
+    async cadastrar(pedido: Pedido): Promise<number> {
         const banco = await conexao.connect();
 
         try {
@@ -128,6 +128,8 @@ export class Pedidos {
 
             console.log(`Pedido ${pedidoId} cadastrado com sucesso!`);
             console.log(`Total do pedido: R$ ${totalPedido.toFixed(2)}`);
+
+            return pedidoId;
 
         } catch (erro) {
             await banco.query("ROLLBACK");

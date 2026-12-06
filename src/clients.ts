@@ -1,4 +1,3 @@
-
 import { conexao } from "./database.js";
 
 // Representa os dados de um cliente
@@ -14,11 +13,12 @@ export interface Cliente {
 export class Clientes {
 
     // Cadastrar um novo cliente
-    async cadastrar(cliente: Cliente): Promise<void> {
+    async cadastrar(cliente: Cliente): Promise<number> {
         try {
-            await conexao.query(
+            const resultado = await conexao.query(
                 `INSERT INTO clients (name, email, phone, address)
-                 VALUES ($1, $2, $3, $4)`,
+                 VALUES ($1, $2, $3, $4)
+                 RETURNING id`,
                 [
                     cliente.name,
                     cliente.email,
@@ -28,6 +28,8 @@ export class Clientes {
             );
 
             console.log("Cliente cadastrado com sucesso!");
+            return resultado.rows[0].id;
+
         } catch (erro) {
             console.error("Erro ao cadastrar cliente:", erro);
             throw erro;
