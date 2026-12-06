@@ -213,7 +213,6 @@ async function executarSistema(): Promise<void> {
 
                 case "12": {
                     const client_id = await lerNumero("ID do cliente: ");
-                    console.log("ID do cliente recebido:", client_id);
                     const items: ItemPedido[] = [];
 
                     console.log("Informe os produtos do pedido.");
