@@ -61,8 +61,15 @@ async function iniciarSistema(): Promise<void> {
 
         console.table(await clientes.listar());
 
-        // 5. Cadastro de produtos
-        console.log("\n5. Cadastro de produtos");
+        // 5. Consulta individual de cliente
+        console.log("\n5. Consulta de cliente por ID");
+
+        const clienteConsultado = await clientes.consultarPorId(clienteId);
+
+        console.table([clienteConsultado]);
+
+        // 6. Cadastro de produtos
+        console.log("\n6. Cadastro de produtos");
 
         const tecladoId = await produtos.cadastrar({
             name: "Teclado USB",
@@ -70,7 +77,7 @@ async function iniciarSistema(): Promise<void> {
             price: 89.90
         });
 
-        await produtos.cadastrar({
+        const mouseId = await produtos.cadastrar({
             name: "Mouse USB",
             description: "Mouse óptico",
             price: 49.90
@@ -82,8 +89,8 @@ async function iniciarSistema(): Promise<void> {
             price: 10.00
         });
 
-        // 6. Atualização de produto
-        console.log("\n6. Atualização de produto");
+        // 7. Atualização de produto
+        console.log("\n7. Atualização de produto");
 
         await produtos.atualizar(tecladoId, {
             name: "Teclado USB",
@@ -91,33 +98,54 @@ async function iniciarSistema(): Promise<void> {
             price: 90.00
         });
 
-        // 7. Exclusão de produto
-        console.log("\n7. Exclusão de produto");
+        // 8. Exclusão de produto
+        console.log("\n8. Exclusão de produto");
 
         await produtos.excluir(produtoTemporario);
 
-        // 8. Listagem de produtos
-        console.log("\n8. Listagem de produtos");
+        // 9. Listagem de produtos
+        console.log("\n9. Listagem de produtos");
 
         console.table(await produtos.listar());
 
-        // 9. Entrada de estoque
-        console.log("\n9. Entrada de estoque");
+        // 10. Consulta individual de produto
+        console.log("\n10. Consulta de produto por ID");
+
+        const produtoConsultado = await produtos.consultarPorId(tecladoId);
+
+        console.table([produtoConsultado]);
+
+        // 11. Entrada de estoque
+        console.log("\n11. Entrada de estoque");
 
         await inventario.entrada(tecladoId, 20);
 
-        // 10. Saída de estoque
-        console.log("\n10. Saída de estoque");
+        // 12. Saída de estoque
+        console.log("\n12. Saída de estoque");
 
         await inventario.saida(tecladoId, 2);
 
-        // 11. Consulta de estoque
-        console.log("\n11. Consulta de estoque");
+        // 13. Consulta geral de estoque
+        console.log("\n13. Consulta geral de estoque");
 
         console.table(await inventario.listar());
 
-        // 12. Cadastro de pedidos
-        console.log("\n12. Cadastro de pedidos");
+        // 14. Consulta individual de estoque
+        console.log("\n14. Consulta de estoque por produto");
+
+        const estoqueTeclado = await inventario.consultarPorProduto(tecladoId);
+
+        console.table([estoqueTeclado]);
+
+        // 15. Consulta de produto sem estoque
+        console.log("\n15. Consulta de produto com estoque zerado");
+
+        const estoqueMouse = await inventario.consultarPorProduto(mouseId);
+
+        console.table([estoqueMouse]);
+
+        // 16. Cadastro de pedidos
+        console.log("\n16. Cadastro de pedidos");
 
         const pedidoPagamento = await pedidos.cadastrar({
             client_id: clienteId,
@@ -152,8 +180,8 @@ async function iniciarSistema(): Promise<void> {
         console.log("\nEstoque após os pedidos:");
         console.table(await inventario.listar());
 
-        // 13. Teste de estoque insuficiente
-        console.log("\n13. Pedido com estoque insuficiente");
+        // 17. Teste de estoque insuficiente
+        console.log("\n17. Pedido com estoque insuficiente");
 
         let pedidoRecusado = false;
 
@@ -187,16 +215,16 @@ async function iniciarSistema(): Promise<void> {
         console.log("\nEstoque após a tentativa de pedido:");
         console.table(await inventario.listar());
 
-        // 14. Cancelamento de pedido
-        console.log("\n14. Cancelamento de pedido");
+        // 18. Cancelamento de pedido
+        console.log("\n18. Cancelamento de pedido");
 
         await pedidos.cancelar(pedidoCancelamento);
 
         console.log("\nEstoque após o cancelamento:");
         console.table(await inventario.listar());
 
-        // 15. Registro de pagamento
-        console.log("\n15. Registro de pagamento");
+        // 19. Registro de pagamento
+        console.log("\n19. Registro de pagamento");
 
         await pagamentos.registrar({
             order_id: pedidoPagamento,
@@ -204,23 +232,23 @@ async function iniciarSistema(): Promise<void> {
             amount: 180.00
         });
 
-        // 16. Listagem de pedidos
-        console.log("\n16. Listagem de pedidos");
+        // 20. Listagem de pedidos
+        console.log("\n20. Listagem de pedidos");
 
         await pedidos.exibirPedidos();
 
-        // 17. Listagem de pagamentos
-        console.log("\n17. Listagem de pagamentos");
+        // 21. Listagem de pagamentos
+        console.log("\n21. Listagem de pagamentos");
 
         console.table(await pagamentos.listar());
 
-        // 18. Estoque final
-        console.log("\n18. Estoque final");
+        // 22. Estoque final
+        console.log("\n22. Estoque final");
 
         console.table(await inventario.listar());
 
-        // 19. Relatórios
-        console.log("\n19. Relatórios gerenciais");
+        // 23. Relatórios gerenciais
+        console.log("\n23. Relatórios gerenciais");
 
         await relatorios.produtosComEstoque();
         await relatorios.produtosSemEstoque();

@@ -58,7 +58,7 @@ async function listarProdutos(): Promise<void> {
 // Exibe as opções do sistema
 function exibirMenu(): void {
     console.log("\n======================================");
-    console.log("       GERENCIADOR DE LOJA VIRTUAL");
+    console.log("        VIRTUAL STORE MANAGER");
     console.log("======================================");
     console.log("1  - Cadastrar cliente");
     console.log("2  - Listar clientes");
@@ -80,6 +80,10 @@ function exibirMenu(): void {
     console.log("--------------------------------------");
     console.log("15 - Registrar pagamento");
     console.log("16 - Listar pagamentos");
+    console.log("--------------------------------------");
+    console.log("17 - Consultar cliente por ID");
+    console.log("18 - Consultar produto por ID");
+    console.log("19 - Consultar estoque por produto");
     console.log("--------------------------------------");
     console.log("0  - Sair");
     console.log("======================================");
@@ -141,7 +145,10 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "4": {
-                    const id = await lerNumero("ID do cliente que deseja excluir: ");
+                    const id = await lerNumero(
+                        "ID do cliente que deseja excluir: "
+                    );
+
                     await clientes.excluir(id);
                     break;
                 }
@@ -186,7 +193,10 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "8": {
-                    const id = await lerNumero("ID do produto que deseja excluir: ");
+                    const id = await lerNumero(
+                        "ID do produto que deseja excluir: "
+                    );
+
                     await produtos.excluir(id);
                     break;
                 }
@@ -199,14 +209,20 @@ async function executarSistema(): Promise<void> {
 
                 case "10": {
                     const id = await lerNumero("ID do produto: ");
-                    const quantidade = await lerNumero("Quantidade de entrada: ");
+                    const quantidade = await lerNumero(
+                        "Quantidade de entrada: "
+                    );
+
                     await inventario.entrada(id, quantidade);
                     break;
                 }
 
                 case "11": {
                     const id = await lerNumero("ID do produto: ");
-                    const quantidade = await lerNumero("Quantidade de saída: ");
+                    const quantidade = await lerNumero(
+                        "Quantidade de saída: "
+                    );
+
                     await inventario.saida(id, quantidade);
                     break;
                 }
@@ -236,7 +252,9 @@ async function executarSistema(): Promise<void> {
                     }
 
                     if (items.length === 0) {
-                        throw new Error("Adicione pelo menos um produto ao pedido.");
+                        throw new Error(
+                            "Adicione pelo menos um produto ao pedido."
+                        );
                     }
 
                     await pedidos.cadastrar({ client_id, items });
@@ -249,7 +267,10 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "14": {
-                    const id = await lerNumero("ID do pedido que deseja cancelar: ");
+                    const id = await lerNumero(
+                        "ID do pedido que deseja cancelar: "
+                    );
+
                     await pedidos.cancelar(id);
                     break;
                 }
@@ -265,7 +286,10 @@ async function executarSistema(): Promise<void> {
                     }
 
                     const payment_method = metodo as "card" | "boleto" | "pix";
-                    const amount = await lerNumero("Valor do pagamento: ", false);
+                    const amount = await lerNumero(
+                        "Valor do pagamento: ",
+                        false
+                    );
 
                     await pagamentos.registrar({
                         order_id,
@@ -278,6 +302,30 @@ async function executarSistema(): Promise<void> {
                 case "16": {
                     const resultado = await pagamentos.listar();
                     console.table(resultado);
+                    break;
+                }
+
+                case "17": {
+                    const id = await lerNumero("ID do cliente: ");
+                    const resultado = await clientes.consultarPorId(id);
+
+                    console.table([resultado]);
+                    break;
+                }
+
+                case "18": {
+                    const id = await lerNumero("ID do produto: ");
+                    const resultado = await produtos.consultarPorId(id);
+
+                    console.table([resultado]);
+                    break;
+                }
+
+                case "19": {
+                    const id = await lerNumero("ID do produto: ");
+                    const resultado = await inventario.consultarPorProduto(id);
+
+                    console.table([resultado]);
                     break;
                 }
 
@@ -302,7 +350,7 @@ async function executarSistema(): Promise<void> {
 // Inicializa o sistema e encerra a conexão ao sair
 async function iniciarSistema(): Promise<void> {
     try {
-        console.log("Iniciando o Gerenciador de Loja Virtual...");
+        console.log("Iniciando o Virtual Store Manager...");
         await testarConexao();
         await executarSistema();
 
