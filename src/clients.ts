@@ -31,23 +31,35 @@ export class Clientes {
             return resultado.rows[0].id;
 
         } catch (erro) {
-            console.error("Erro ao cadastrar cliente:", erro);
+            if ((erro as { code?: string }).code === "23505") {
+                throw new Error("Já existe um cliente com este e-mail.");
+            }
+
             throw erro;
         }
     }
 
     // Consultar todos os clientes
     async listar(): Promise<Cliente[]> {
-        try {
-            const resultado = await conexao.query(
-                "SELECT * FROM clients ORDER BY id"
-            );
+        const resultado = await conexao.query(
+            "SELECT * FROM clients ORDER BY id"
+        );
 
-            return resultado.rows as Cliente[];
-        } catch (erro) {
-            console.error("Erro ao listar clientes:", erro);
-            throw erro;
+        return resultado.rows as Cliente[];
+    }
+
+    // Consultar um cliente pelo ID
+    async consultarPorId(id: number): Promise<Cliente> {
+        const resultado = await conexao.query(
+            "SELECT * FROM clients WHERE id = $1",
+            [id]
+        );
+
+        if (resultado.rows.length === 0) {
+            throw new Error("Cliente não encontrado.");
         }
+
+        return resultado.rows[0] as Cliente;
     }
 
     // Atualizar os dados de um cliente
@@ -71,8 +83,12 @@ export class Clientes {
             }
 
             console.log("Cliente atualizado com sucesso!");
+
         } catch (erro) {
-            console.error("Erro ao atualizar cliente:", erro);
+            if ((erro as { code?: string }).code === "23505") {
+                throw new Error("Este e-mail já está cadastrado.");
+            }
+
             throw erro;
         }
     }
@@ -90,8 +106,14 @@ export class Clientes {
             }
 
             console.log("Cliente excluído com sucesso!");
+
         } catch (erro) {
-            console.error("Erro ao excluir cliente:", erro);
+            if ((erro as { code?: string }).code === "23503") {
+                throw new Error(
+                    "Não é possível excluir um cliente que possui pedidos."
+                );
+            }
+
             throw erro;
         }
     }
