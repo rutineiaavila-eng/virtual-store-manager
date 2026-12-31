@@ -24,6 +24,7 @@ O sistema permite realizar o gerenciamento de clientes, produtos, estoque, pedid
 
 - Cadastrar clientes.
 - Listar clientes.
+- Consultar cliente por ID.
 - Atualizar dados.
 - Excluir clientes.
 
@@ -31,6 +32,7 @@ O sistema permite realizar o gerenciamento de clientes, produtos, estoque, pedid
 
 - Cadastrar produtos.
 - Listar produtos.
+- Consultar produto por ID.
 - Atualizar informações.
 - Excluir produtos.
 
@@ -67,6 +69,7 @@ O sistema permite realizar o gerenciamento de clientes, produtos, estoque, pedid
 - Quantidade de pedidos e valor gasto por cliente.
 - Quantidade vendida por produto.
 - Pedidos pendentes de pagamento.
+- Produtos mais vendidos.
 
 ## 4. Estrutura do projeto
 
@@ -86,7 +89,7 @@ O sistema permite realizar o gerenciamento de clientes, produtos, estoque, pedid
     |   |-- payment.ts
     |   |-- reports.ts
     |   |-- types.ts
-    |   |-- executarSchema.ts
+    |   |-- runSchema.ts
     |
     |-- .env.example
     |-- .gitignore
@@ -94,6 +97,22 @@ O sistema permite realizar o gerenciamento de clientes, produtos, estoque, pedid
     |-- package-lock.json
     |-- tsconfig.json
     |-- README.md
+
+### Responsabilidade dos arquivos
+
+| Arquivo | Responsabilidade |
+|---|---|
+| main.ts | Executa o roteiro de demonstração. |
+| menu.ts | Menu interativo (recurso extra). |
+| database.ts | Configura a conexão com o PostgreSQL. |
+| clients.ts | Cadastro, consulta, atualização e exclusão de clientes. |
+| products.ts | Cadastro, consulta, atualização e exclusão de produtos. |
+| inventory.ts | Consulta, entrada e saída de estoque. |
+| orders.ts | Cadastro, consulta e cancelamento de pedidos. |
+| payment.ts | Registro e consulta de pagamentos. |
+| reports.ts | Relatórios gerenciais. |
+| types.ts | Interfaces e tipos das entidades. |
+| runSchema.ts | Executa o schema.sql para criar as tabelas. |
 
 ## 5. Banco de dados
 
@@ -130,6 +149,10 @@ No terminal do Windows:
 
     copy .env.example .env
 
+No Linux ou macOS:
+
+    cp .env.example .env
+
 Configurar as informações de conexão:
 
     DB_HOST=localhost
@@ -142,7 +165,7 @@ Substituir o campo DB_PASSWORD pela senha do PostgreSQL.
 
 Executar o comando abaixo para criar as tabelas:
 
-    npx tsx src/executarSchema.ts
+    npm run db:setup
 
 O arquivo .env não deve ser publicado no GitHub, pois contém informações de acesso ao banco de dados.
 
@@ -155,6 +178,28 @@ O arquivo .env não deve ser publicado no GitHub, pois contém informações de 
 O arquivo main.ts executa uma demonstração das principais funcionalidades, incluindo cadastros, atualizações, exclusões, movimentações de estoque, pedidos, pagamentos e relatórios.
 
 Cada execução cria novos registros de demonstração, preservando os dados existentes.
+
+Trecho da saída:
+
+    17. Pedido com estoque insuficiente
+    Pedido de teclado e webcam -> recusado: Estoque insuficiente para o produto 15.
+
+    18. Cancelamento de pedido
+    Pedido 15 cancelado com sucesso!
+    Os produtos foram devolvidos ao estoque.
+
+    19. Registro de pagamento
+    Pagamento registrado com sucesso!
+
+    20. Operações inválidas
+    Consulta de cliente inexistente -> recusado: Cliente não encontrado.
+    Consulta de produto inexistente -> recusado: Produto não encontrado.
+    Cancelamento de pedido inexistente -> recusado: Pedido não encontrado.
+    Cancelamento repetido -> recusado: Este pedido já foi cancelado.
+    Pagamento com valor diferente -> recusado: O valor do pagamento deve ser igual ao total do pedido.
+    Pagamento duplicado -> recusado: Este pedido já está pago.
+    Cliente com e-mail repetido -> recusado: Já existe um cliente com este e-mail.
+    Produto sem nome -> recusado: O nome do produto é obrigatório.
 
 ### Menu interativo
 
@@ -181,6 +226,7 @@ O versionamento do projeto foi realizado utilizando Git.
 Branches utilizadas:
 
 - main
+- develop
 - feat/clients
 - feat/products
 - feat/inventory
@@ -201,18 +247,22 @@ Durante o desenvolvimento foram realizados testes de:
 - Devolução de produtos ao estoque.
 - Tentativa de cancelamento de pedido pago.
 - Registro de pagamentos.
-- Geração dos cinco relatórios.
+- Geração dos seis relatórios.
 - Compilação do TypeScript.
 - Execução da demonstração automática.
 - Execução do menu interativo.
 
-## 10. Considerações finais
+## 10. Kanban
+
+Quadro de tarefas do projeto: https://github.com/users/rutineiaavila-eng/projects/1
+
+## 11. Considerações finais
 
 O desenvolvimento deste projeto permitiu aplicar na prática os conhecimentos de programação, banco de dados, programação orientada a objetos, funções assíncronas, tratamento de erros e versionamento de código.
 
 O sistema foi desenvolvido de forma modular, facilitando a organização do código e futuras melhorias.
 
-## 11. Autora
+## 12. Autora
 
 Rutineia Cordeiro de Ávila
 
