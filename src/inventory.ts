@@ -1,20 +1,12 @@
-import { conexao } from "./database.js";
-
-// Representa os dados do estoque
-export interface Estoque {
-    id?: number | null;
-    product_id: number;
-    product_name?: string;
-    quantity: number;
-    updated_at?: Date | null;
-}
+import { pool } from "./database.js";
+import { Stock } from "./types.js";
 
 // Classe responsável pelo controle de estoque
-export class Inventario {
+export class InventoryManager {
 
     // Consultar todo o estoque
-    async listar(): Promise<Estoque[]> {
-        const resultado = await conexao.query(
+    async list(): Promise<Stock[]> {
+        const result = await pool.query(
             `SELECT
                 s.id,
                 p.id AS product_id,
@@ -26,12 +18,12 @@ export class Inventario {
              ORDER BY p.name, p.id`
         );
 
-        return resultado.rows as Estoque[];
+        return result.rows as Stock[];
     }
 
     // Consultar o estoque de um produto pelo ID
-    async consultarPorProduto(productId: number): Promise<Estoque> {
-        const resultado = await conexao.query(
+    async findByProduct(productId: number): Promise<Stock> {
+        const result = await pool.query(
             `SELECT
                 s.id,
                 p.id AS product_id,
@@ -44,56 +36,56 @@ export class Inventario {
             [productId]
         );
 
-        if (resultado.rows.length === 0) {
+        if (result.rows.length === 0) {
             throw new Error("Produto não encontrado.");
         }
 
-        return resultado.rows[0] as Estoque;
+        return result.rows[0] as Stock;
     }
 
     // Registrar entrada de produtos no estoque
-    async entrada(productId: number, quantidade: number): Promise<void> {
-        if (!Number.isInteger(quantidade) || quantidade <= 0) {
+    async addStock(productId: number, quantity: number): Promise<void> {
+        if (!Number.isInteger(quantity) || quantity <= 0) {
             throw new Error(
                 "A quantidade deve ser um número inteiro positivo."
             );
         }
 
-        await this.consultarPorProduto(productId);
+        await this.findByProduct(productId);
 
-        await conexao.query(
+        await pool.query(
             `INSERT INTO stock (product_id, quantity)
              VALUES ($1, $2)
              ON CONFLICT (product_id)
              DO UPDATE SET
                 quantity = stock.quantity + EXCLUDED.quantity,
                 updated_at = CURRENT_TIMESTAMP`,
-            [productId, quantidade]
+            [productId, quantity]
         );
 
         console.log("Entrada registrada com sucesso!");
     }
 
     // Registrar saída de produtos do estoque
-    async saida(productId: number, quantidade: number): Promise<void> {
-        if (!Number.isInteger(quantidade) || quantidade <= 0) {
+    async removeStock(productId: number, quantity: number): Promise<void> {
+        if (!Number.isInteger(quantity) || quantity <= 0) {
             throw new Error(
                 "A quantidade deve ser um número inteiro positivo."
             );
         }
 
-        await this.consultarPorProduto(productId);
+        await this.findByProduct(productId);
 
-        const resultado = await conexao.query(
+        const result = await pool.query(
             `UPDATE stock
              SET quantity = quantity - $1,
                  updated_at = CURRENT_TIMESTAMP
              WHERE product_id = $2
                AND quantity >= $1`,
-            [quantidade, productId]
+            [quantity, productId]
         );
 
-        if (resultado.rowCount === 0) {
+        if (result.rowCount === 0) {
             throw new Error("Estoque insuficiente para este produto.");
         }
 

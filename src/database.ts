@@ -5,7 +5,7 @@ import { Pool } from "pg";
 dotenv.config();
 
 // Configura a conexão com o banco de dados
-export const conexao = new Pool({
+export const pool = new Pool({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
     user: process.env.DB_USER,
@@ -14,12 +14,12 @@ export const conexao = new Pool({
 });
 
 // Verifica se a conexão com o banco de dados está funcionando
-export async function testarConexao(): Promise<void> {
+export async function testConnection(): Promise<void> {
     try {
-        await conexao.query("SELECT NOW()");
+        await pool.query("SELECT NOW()");
         console.log("Conexão com o banco de dados realizada com sucesso!");
-    } catch (erro) {
-        console.error("Erro ao conectar com o banco de dados:", erro);
-        throw erro;
+    } catch (error) {
+        console.error("Erro ao conectar com o banco de dados:", error);
+        throw error;
     }
 }

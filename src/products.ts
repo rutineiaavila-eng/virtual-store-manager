@@ -1,79 +1,79 @@
-import { conexao } from "./database.js";
-
-// Representa os dados de um produto
-export interface Produto {
-    id?: number;
-    name: string;
-    description?: string;
-    price: number;
-}
+import { pool } from "./database.js";
+import { Product } from "./types.js";
 
 // Classe responsável pelas operações de produtos
-export class Produtos {
+export class ProductManager {
 
-    // Cadastrar um novo produto
-    async cadastrar(produto: Produto): Promise<number> {
-        if (!Number.isFinite(produto.price) || produto.price <= 0) {
-            throw new Error("O preço deve ser maior que zero.");
+    // Impede nome em branco e preço inválido
+    private validate(product: Product): void {
+        if (!product.name.trim()) {
+            throw new Error("O nome do produto é obrigatório.");
         }
 
-        const resultado = await conexao.query(
+        if (!Number.isFinite(product.price) || product.price <= 0) {
+            throw new Error("O preço deve ser maior que zero.");
+        }
+    }
+
+    // Cadastrar um novo produto
+    async create(product: Product): Promise<number> {
+        this.validate(product);
+
+        const result = await pool.query(
             `INSERT INTO products (name, description, price)
              VALUES ($1, $2, $3)
              RETURNING id`,
             [
-                produto.name,
-                produto.description ?? null,
-                produto.price
+                product.name,
+                product.description ?? null,
+                product.price
             ]
         );
 
         console.log("Produto cadastrado com sucesso!");
-        return resultado.rows[0].id;
+        return result.rows[0].id;
     }
 
     // Consultar todos os produtos
-    async listar(): Promise<Produto[]> {
-        const resultado = await conexao.query(
+    async list(): Promise<Product[]> {
+        const result = await pool.query(
             "SELECT * FROM products ORDER BY id"
         );
 
-        return resultado.rows as Produto[];
+        return result.rows as Product[];
     }
 
     // Consultar um produto pelo ID
-    async consultarPorId(id: number): Promise<Produto> {
-        const resultado = await conexao.query(
+    async findById(id: number): Promise<Product> {
+        const result = await pool.query(
             "SELECT * FROM products WHERE id = $1",
             [id]
         );
 
-        if (resultado.rows.length === 0) {
+        if (result.rows.length === 0) {
             throw new Error("Produto não encontrado.");
         }
 
-        return resultado.rows[0] as Produto;
+        return result.rows[0] as Product;
     }
 
     // Atualizar os dados de um produto
-    async atualizar(id: number, produto: Produto): Promise<void> {
-        if (!Number.isFinite(produto.price) || produto.price <= 0) {
-            throw new Error("O preço deve ser maior que zero.");
-        }
+    async update(id: number, product: Product): Promise<void> {
+        this.validate(product);
 
-        const resultado = await conexao.query(
+        const result = await pool.query(
             `UPDATE products
              SET name = $1, description = $2, price = $3
              WHERE id = $4`,
             [
-                produto.name,
-                produto.description ?? null,
-                produto.price,
+                product.name,
+                product.description ?? null,
+                product.price,
                 id
             ]
         );
 
-        if (resultado.rowCount === 0) {
+        if (result.rowCount === 0) {
             throw new Error("Produto não encontrado.");
         }
 
@@ -81,27 +81,27 @@ export class Produtos {
     }
 
     // Excluir um produto
-    async excluir(id: number): Promise<void> {
+    async remove(id: number): Promise<void> {
         try {
-            const resultado = await conexao.query(
+            const result = await pool.query(
                 "DELETE FROM products WHERE id = $1",
                 [id]
             );
 
-            if (resultado.rowCount === 0) {
+            if (result.rowCount === 0) {
                 throw new Error("Produto não encontrado.");
             }
 
             console.log("Produto excluído com sucesso!");
 
-        } catch (erro) {
-            if ((erro as { code?: string }).code === "23503") {
+        } catch (error) {
+            if ((error as { code?: string }).code === "23503") {
                 throw new Error(
                     "Não é possível excluir um produto vinculado ao estoque ou a pedidos."
                 );
             }
 
-            throw erro;
+            throw error;
         }
     }
 }

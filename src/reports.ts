@@ -1,17 +1,17 @@
-import { conexao } from "./database.js";
+import { pool } from "./database.js";
 
 // Classe responsável pelos relatórios da loja
-export class Relatorios {
+export class ReportManager {
 
-    private limite: number;
+    private limit: number;
 
-    constructor(limite: number = 5) {
-        this.limite = limite;
+    constructor(limit: number = 5) {
+        this.limit = limit;
     }
 
     // Produtos com estoque disponível
-    public async produtosComEstoque(): Promise<void> {
-        const resultado = await conexao.query(`
+    public async productsInStock(): Promise<void> {
+        const result = await pool.query(`
             SELECT
                 p.id,
                 p.name AS produto,
@@ -24,12 +24,12 @@ export class Relatorios {
         `);
 
         console.log("\nProdutos com estoque disponível:");
-        console.table(resultado.rows);
+        console.table(result.rows);
     }
 
     // Produtos sem estoque
-    public async produtosSemEstoque(): Promise<void> {
-        const resultado = await conexao.query(`
+    public async productsOutOfStock(): Promise<void> {
+        const result = await pool.query(`
             SELECT
                 p.id,
                 p.name AS produto,
@@ -41,12 +41,12 @@ export class Relatorios {
         `);
 
         console.log("\nProdutos sem estoque:");
-        console.table(resultado.rows);
+        console.table(result.rows);
     }
 
     // Total de pedidos e valor gasto por cliente
-    public async pedidosPorCliente(): Promise<void> {
-        const resultado = await conexao.query(`
+    public async ordersByClient(): Promise<void> {
+        const result = await pool.query(`
             SELECT
                 c.id,
                 c.name AS cliente,
@@ -62,12 +62,12 @@ export class Relatorios {
         `);
 
         console.log("\nPedidos e valor gasto por cliente:");
-        console.table(resultado.rows);
+        console.table(result.rows);
     }
 
     // Quantidade vendida por produto
-    public async vendasPorProduto(): Promise<void> {
-        const resultado = await conexao.query(`
+    public async salesByProduct(): Promise<void> {
+        const result = await pool.query(`
             SELECT
                 p.id,
                 p.name AS produto,
@@ -83,12 +83,12 @@ export class Relatorios {
         `);
 
         console.log("\nQuantidade vendida por produto:");
-        console.table(resultado.rows);
+        console.table(result.rows);
     }
 
     // Pedidos pendentes de pagamento
-    public async pedidosPendentes(): Promise<void> {
-        const resultado = await conexao.query(`
+    public async pendingOrders(): Promise<void> {
+        const result = await pool.query(`
             SELECT
                 o.id AS pedido,
                 c.name AS cliente,
@@ -102,12 +102,12 @@ export class Relatorios {
         `);
 
         console.log("\nPedidos pendentes de pagamento:");
-        console.table(resultado.rows);
+        console.table(result.rows);
     }
 
     // Produtos mais vendidos
-    public async produtosMaisVendidos(): Promise<void> {
-        const resultado = await conexao.query(`
+    public async bestSellingProducts(): Promise<void> {
+        const result = await pool.query(`
             SELECT
                 p.id,
                 p.name AS produto,
@@ -119,9 +119,9 @@ export class Relatorios {
             GROUP BY p.id, p.name
             ORDER BY quantidade_vendida DESC, p.id
             LIMIT $1
-        `, [this.limite]);
+        `, [this.limit]);
 
-        console.log(`\n${this.limite} produtos mais vendidos:`);
-        console.table(resultado.rows);
+        console.log(`\n${this.limit} produtos mais vendidos:`);
+        console.table(result.rows);
     }
 }
