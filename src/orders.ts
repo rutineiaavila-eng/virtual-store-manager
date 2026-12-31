@@ -1,59 +1,45 @@
-import { conexao } from "./database.js";
-
-// Representa um item do pedido
-export interface ItemPedido {
-    product_id: number;
-    quantity: number;
-}
-
-// Representa os dados de um pedido
-export interface Pedido {
-    id?: number;
-    client_id: number;
-    items: ItemPedido[];
-    total?: number;
-    status?: string;
-}
+import { pool } from "./database.js";
+import { Order } from "./types.js";
 
 // Classe responsável pelas operações de pedidos
-export class Pedidos {
+export class OrderManager {
 
     // Cadastrar um novo pedido
-    async cadastrar(pedido: Pedido): Promise<number> {
-        const banco = await conexao.connect();
+    async create(order: Order): Promise<number> {
+        const connection = await pool.connect();
 
         try {
-            await banco.query("BEGIN");
+            await connection.query("BEGIN");
 
-            if (!pedido.items || pedido.items.length === 0) {
+            if (!order.items || order.items.length === 0) {
                 throw new Error(
                     "O pedido deve possuir pelo menos um produto."
                 );
             }
 
             // Verifica se o cliente existe
-            const cliente = await banco.query(
+            const client = await connection.query(
                 "SELECT id FROM clients WHERE id = $1",
-                [pedido.client_id]
+                [order.client_id]
             );
 
-            if (cliente.rowCount === 0) {
+            if (client.rowCount === 0) {
                 throw new Error("Cliente não encontrado.");
             }
 
             // Cria o pedido inicialmente com total zero
-            const novoPedido = await banco.query(
+            const newOrder = await connection.query(
                 `INSERT INTO orders (client_id, total)
                  VALUES ($1, 0)
                  RETURNING id`,
-                [pedido.client_id]
+                [order.client_id]
             );
 
-            const pedidoId = novoPedido.rows[0].id;
-            let totalPedido = 0;
+            const orderId = newOrder.rows[0].id;
+            let orderTotal = 0;
 
             // Verifica os produtos e atualiza o estoque
-            for (const item of pedido.items) {
+            for (const item of order.items) {
 
                 if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
                     throw new Error(
@@ -62,19 +48,19 @@ export class Pedidos {
                 }
 
                 // Verifica a existência e o preço do produto
-                const produto = await banco.query(
+                const product = await connection.query(
                     "SELECT price FROM products WHERE id = $1",
                     [item.product_id]
                 );
 
-                if (produto.rowCount === 0) {
+                if (product.rowCount === 0) {
                     throw new Error(
                         `Produto ${item.product_id} não encontrado.`
                     );
                 }
 
                 // Bloqueia o estoque durante a operação
-                const estoque = await banco.query(
+                const stock = await connection.query(
                     `SELECT quantity
                      FROM stock
                      WHERE product_id = $1
@@ -83,35 +69,35 @@ export class Pedidos {
                 );
 
                 if (
-                    estoque.rowCount === 0 ||
-                    estoque.rows[0].quantity < item.quantity
+                    stock.rowCount === 0 ||
+                    stock.rows[0].quantity < item.quantity
                 ) {
                     throw new Error(
                         `Estoque insuficiente para o produto ${item.product_id}.`
                     );
                 }
 
-                const precoUnitario = Number(produto.rows[0].price);
+                const unitPrice = Number(product.rows[0].price);
 
                 // Calcula o valor do item
-                const subtotal = precoUnitario * item.quantity;
-                totalPedido += subtotal;
+                const subtotal = unitPrice * item.quantity;
+                orderTotal += subtotal;
 
                 // Registra o produto no pedido
-                await banco.query(
+                await connection.query(
                     `INSERT INTO order_items
                      (order_id, product_id, quantity, unit_price)
                      VALUES ($1, $2, $3, $4)`,
                     [
-                        pedidoId,
+                        orderId,
                         item.product_id,
                         item.quantity,
-                        precoUnitario
+                        unitPrice
                     ]
                 );
 
                 // Deduz a quantidade do estoque
-                await banco.query(
+                await connection.query(
                     `UPDATE stock
                      SET quantity = quantity - $1,
                          updated_at = CURRENT_TIMESTAMP
@@ -121,78 +107,73 @@ export class Pedidos {
             }
 
             // Atualiza o valor total do pedido
-            await banco.query(
+            await connection.query(
                 "UPDATE orders SET total = $1 WHERE id = $2",
-                [Number(totalPedido.toFixed(2)), pedidoId]
+                [Number(orderTotal.toFixed(2)), orderId]
             );
 
-            await banco.query("COMMIT");
+            await connection.query("COMMIT");
 
-            console.log(`Pedido ${pedidoId} cadastrado com sucesso!`);
-            console.log(`Total do pedido: R$ ${totalPedido.toFixed(2)}`);
+            console.log(`Pedido ${orderId} cadastrado com sucesso!`);
+            console.log(`Total do pedido: R$ ${orderTotal.toFixed(2)}`);
 
-            return pedidoId;
+            return orderId;
 
-        } catch (erro) {
-            await banco.query("ROLLBACK");
-            throw erro;
+        } catch (error) {
+            await connection.query("ROLLBACK");
+            throw error;
 
         } finally {
-            banco.release();
+            connection.release();
         }
     }
 
     // Consultar todos os pedidos
-    async listar(): Promise<Pedido[]> {
-        try {
-            const resultado = await conexao.query(
-                `SELECT
-                    o.id,
-                    o.client_id,
-                    c.name AS client_name,
-                    o.order_date,
-                    o.status,
-                    o.total,
-                    COALESCE(
-                        JSON_AGG(
-                            JSON_BUILD_OBJECT(
-                                'product_id', oi.product_id,
-                                'product_name', p.name,
-                                'quantity', oi.quantity,
-                                'unit_price', oi.unit_price
-                            )
-                        ) FILTER (WHERE oi.id IS NOT NULL),
-                        '[]'
-                    ) AS items
-                 FROM orders o
-                 INNER JOIN clients c ON c.id = o.client_id
-                 LEFT JOIN order_items oi ON oi.order_id = o.id
-                 LEFT JOIN products p ON p.id = oi.product_id
-                 GROUP BY o.id, c.name
-                 ORDER BY o.order_date DESC`
-            );
+    async list(): Promise<Order[]> {
+        const result = await pool.query(
+            `SELECT
+                o.id,
+                o.client_id,
+                c.name AS client_name,
+                o.order_date,
+                o.status,
+                o.total,
+                COALESCE(
+                    JSON_AGG(
+                        JSON_BUILD_OBJECT(
+                            'product_id', oi.product_id,
+                            'product_name', p.name,
+                            'quantity', oi.quantity,
+                            'unit_price', oi.unit_price
+                        )
+                    ) FILTER (WHERE oi.id IS NOT NULL),
+                    '[]'
+                ) AS items
+             FROM orders o
+             INNER JOIN clients c ON c.id = o.client_id
+             LEFT JOIN order_items oi ON oi.order_id = o.id
+             LEFT JOIN products p ON p.id = oi.product_id
+             GROUP BY o.id, c.name
+             ORDER BY o.order_date DESC`
+        );
 
-            return resultado.rows as Pedido[];
-
-        } catch (erro) {
-            throw erro;
-        }
+        return result.rows as Order[];
     }
 
     // Exibir os pedidos e seus respectivos produtos
-    async exibirPedidos(): Promise<void> {
-        const lista = await this.listar();
+    async printOrders(): Promise<void> {
+        const orderList = await this.list();
 
-        if (lista.length === 0) {
+        if (orderList.length === 0) {
             console.log("Nenhum pedido cadastrado.");
             return;
         }
 
-        for (const pedido of lista) {
-            const { items, ...dadosPedido } = pedido;
+        for (const order of orderList) {
+            const { items, ...orderData } = order;
 
-            console.log(`\nPedido: ${pedido.id}`);
-            console.table([dadosPedido]);
+            console.log(`\nPedido: ${order.id}`);
+            console.table([orderData]);
 
             console.log("Produtos do pedido:");
             console.table(items);
@@ -200,14 +181,14 @@ export class Pedidos {
     }
 
     // Cancelar um pedido e devolver os produtos ao estoque
-    async cancelar(id: number): Promise<void> {
-        const banco = await conexao.connect();
+    async cancel(id: number): Promise<void> {
+        const connection = await pool.connect();
 
         try {
-            await banco.query("BEGIN");
+            await connection.query("BEGIN");
 
             // Consulta e bloqueia o pedido
-            const pedido = await banco.query(
+            const order = await connection.query(
                 `SELECT id, status
                  FROM orders
                  WHERE id = $1
@@ -215,22 +196,22 @@ export class Pedidos {
                 [id]
             );
 
-            if (pedido.rowCount === 0) {
+            if (order.rowCount === 0) {
                 throw new Error("Pedido não encontrado.");
             }
 
-            if (pedido.rows[0].status === "cancelled") {
+            if (order.rows[0].status === "cancelled") {
                 throw new Error("Este pedido já foi cancelado.");
             }
 
-            if (pedido.rows[0].status === "paid") {
+            if (order.rows[0].status === "paid") {
                 throw new Error(
                     "Não é possível cancelar um pedido já pago."
                 );
             }
 
             // Consulta os produtos do pedido
-            const itens = await banco.query(
+            const items = await connection.query(
                 `SELECT product_id, quantity
                  FROM order_items
                  WHERE order_id = $1`,
@@ -238,8 +219,8 @@ export class Pedidos {
             );
 
             // Devolve os produtos ao estoque
-            for (const item of itens.rows) {
-                const resultado = await banco.query(
+            for (const item of items.rows) {
+                const result = await connection.query(
                     `UPDATE stock
                      SET quantity = quantity + $1,
                          updated_at = CURRENT_TIMESTAMP
@@ -247,7 +228,7 @@ export class Pedidos {
                     [item.quantity, item.product_id]
                 );
 
-                if (resultado.rowCount === 0) {
+                if (result.rowCount === 0) {
                     throw new Error(
                         `Estoque do produto ${item.product_id} não encontrado.`
                     );
@@ -255,22 +236,22 @@ export class Pedidos {
             }
 
             // Atualiza o status do pedido
-            await banco.query(
+            await connection.query(
                 "UPDATE orders SET status = 'cancelled' WHERE id = $1",
                 [id]
             );
 
-            await banco.query("COMMIT");
+            await connection.query("COMMIT");
 
             console.log(`Pedido ${id} cancelado com sucesso!`);
             console.log("Os produtos foram devolvidos ao estoque.");
 
-        } catch (erro) {
-            await banco.query("ROLLBACK");
-            throw erro;
+        } catch (error) {
+            await connection.query("ROLLBACK");
+            throw error;
 
         } finally {
-            banco.release();
+            connection.release();
         }
     }
 }

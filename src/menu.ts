@@ -1,12 +1,13 @@
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 
-import { conexao, testarConexao } from "./database.js";
-import { Clientes } from "./clients.js";
-import { Produtos } from "./products.js";
-import { Inventario } from "./inventory.js";
-import { Pedidos, ItemPedido } from "./orders.js";
-import { Pagamentos } from "./payment.js";
+import { pool, testConnection } from "./database.js";
+import { ClientManager } from "./clients.js";
+import { ProductManager } from "./products.js";
+import { InventoryManager } from "./inventory.js";
+import { OrderManager } from "./orders.js";
+import { PaymentManager } from "./payment.js";
+import { OrderItem, PaymentMethod } from "./types.js";
 
 // Configura a leitura de dados pelo terminal
 const terminal = createInterface({
@@ -16,47 +17,47 @@ const terminal = createInterface({
 });
 
 // Instancia as classes do sistema
-const clientes = new Clientes();
-const produtos = new Produtos();
-const inventario = new Inventario();
-const pedidos = new Pedidos();
-const pagamentos = new Pagamentos();
+const clientManager = new ClientManager();
+const productManager = new ProductManager();
+const inventoryManager = new InventoryManager();
+const orderManager = new OrderManager();
+const paymentManager = new PaymentManager();
 
 // Recebe uma informação digitada pelo usuário
-async function perguntar(mensagem: string): Promise<string> {
-    return (await terminal.question(mensagem)).trim();
+async function ask(message: string): Promise<string> {
+    return (await terminal.question(message)).trim();
 }
 
 // Converte e valida valores numéricos
-async function lerNumero(mensagem: string, inteiro = true): Promise<number> {
-    const resposta = await perguntar(mensagem);
-    const valor = Number(resposta.replace(",", "."));
+async function readNumber(message: string, mustBeInteger = true): Promise<number> {
+    const answer = await ask(message);
+    const value = Number(answer.replace(",", "."));
 
-    if (!Number.isFinite(valor) || valor <= 0) {
+    if (!Number.isFinite(value) || value <= 0) {
         throw new Error("Digite um número válido e maior que zero.");
     }
 
-    if (inteiro && !Number.isInteger(valor)) {
+    if (mustBeInteger && !Number.isInteger(value)) {
         throw new Error("Digite um número inteiro.");
     }
 
-    return valor;
+    return value;
 }
 
 // Exibe os dados de clientes
-async function listarClientes(): Promise<void> {
-    const resultado = await clientes.listar();
-    console.table(resultado);
+async function printClients(): Promise<void> {
+    const result = await clientManager.list();
+    console.table(result);
 }
 
 // Exibe os dados de produtos
-async function listarProdutos(): Promise<void> {
-    const resultado = await produtos.listar();
-    console.table(resultado);
+async function printProducts(): Promise<void> {
+    const result = await productManager.list();
+    console.table(result);
 }
 
 // Exibe as opções do sistema
-function exibirMenu(): void {
+function printMenu(): void {
     console.log("\n======================================");
     console.log("        VIRTUAL STORE MANAGER");
     console.log("======================================");
@@ -90,28 +91,28 @@ function exibirMenu(): void {
 }
 
 // Executa as opções do menu
-async function executarSistema(): Promise<void> {
-    let continuar = true;
+async function runMenu(): Promise<void> {
+    let keepRunning = true;
 
-    while (continuar) {
-        exibirMenu();
+    while (keepRunning) {
+        printMenu();
 
-        const opcao = await perguntar("Escolha uma opção: ");
+        const option = await ask("Escolha uma opção: ");
 
         try {
-            switch (opcao) {
+            switch (option) {
 
                 case "1": {
-                    const name = await perguntar("Nome do cliente: ");
-                    const email = await perguntar("E-mail: ");
-                    const phone = await perguntar("Telefone: ");
-                    const address = await perguntar("Endereço: ");
+                    const name = await ask("Nome do cliente: ");
+                    const email = await ask("E-mail: ");
+                    const phone = await ask("Telefone: ");
+                    const address = await ask("Endereço: ");
 
                     if (!name || !email) {
                         throw new Error("Nome e e-mail são obrigatórios.");
                     }
 
-                    await clientes.cadastrar({
+                    await clientManager.create({
                         name,
                         email,
                         phone: phone || undefined,
@@ -121,21 +122,21 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "2":
-                    await listarClientes();
+                    await printClients();
                     break;
 
                 case "3": {
-                    const id = await lerNumero("ID do cliente: ");
-                    const name = await perguntar("Novo nome: ");
-                    const email = await perguntar("Novo e-mail: ");
-                    const phone = await perguntar("Novo telefone: ");
-                    const address = await perguntar("Novo endereço: ");
+                    const id = await readNumber("ID do cliente: ");
+                    const name = await ask("Novo nome: ");
+                    const email = await ask("Novo e-mail: ");
+                    const phone = await ask("Novo telefone: ");
+                    const address = await ask("Novo endereço: ");
 
                     if (!name || !email) {
                         throw new Error("Nome e e-mail são obrigatórios.");
                     }
 
-                    await clientes.atualizar(id, {
+                    await clientManager.update(id, {
                         name,
                         email,
                         phone: phone || undefined,
@@ -145,24 +146,24 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "4": {
-                    const id = await lerNumero(
+                    const id = await readNumber(
                         "ID do cliente que deseja excluir: "
                     );
 
-                    await clientes.excluir(id);
+                    await clientManager.remove(id);
                     break;
                 }
 
                 case "5": {
-                    const name = await perguntar("Nome do produto: ");
-                    const description = await perguntar("Descrição: ");
-                    const price = await lerNumero("Preço: ", false);
+                    const name = await ask("Nome do produto: ");
+                    const description = await ask("Descrição: ");
+                    const price = await readNumber("Preço: ", false);
 
                     if (!name) {
                         throw new Error("O nome do produto é obrigatório.");
                     }
 
-                    await produtos.cadastrar({
+                    await productManager.create({
                         name,
                         description: description || undefined,
                         price
@@ -171,20 +172,20 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "6":
-                    await listarProdutos();
+                    await printProducts();
                     break;
 
                 case "7": {
-                    const id = await lerNumero("ID do produto: ");
-                    const name = await perguntar("Novo nome: ");
-                    const description = await perguntar("Nova descrição: ");
-                    const price = await lerNumero("Novo preço: ", false);
+                    const id = await readNumber("ID do produto: ");
+                    const name = await ask("Novo nome: ");
+                    const description = await ask("Nova descrição: ");
+                    const price = await readNumber("Novo preço: ", false);
 
                     if (!name) {
                         throw new Error("O nome do produto é obrigatório.");
                     }
 
-                    await produtos.atualizar(id, {
+                    await productManager.update(id, {
                         name,
                         description: description || undefined,
                         price
@@ -193,61 +194,61 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "8": {
-                    const id = await lerNumero(
+                    const id = await readNumber(
                         "ID do produto que deseja excluir: "
                     );
 
-                    await produtos.excluir(id);
+                    await productManager.remove(id);
                     break;
                 }
 
                 case "9": {
-                    const resultado = await inventario.listar();
-                    console.table(resultado);
+                    const result = await inventoryManager.list();
+                    console.table(result);
                     break;
                 }
 
                 case "10": {
-                    const id = await lerNumero("ID do produto: ");
-                    const quantidade = await lerNumero(
+                    const id = await readNumber("ID do produto: ");
+                    const quantity = await readNumber(
                         "Quantidade de entrada: "
                     );
 
-                    await inventario.entrada(id, quantidade);
+                    await inventoryManager.addStock(id, quantity);
                     break;
                 }
 
                 case "11": {
-                    const id = await lerNumero("ID do produto: ");
-                    const quantidade = await lerNumero(
+                    const id = await readNumber("ID do produto: ");
+                    const quantity = await readNumber(
                         "Quantidade de saída: "
                     );
 
-                    await inventario.saida(id, quantidade);
+                    await inventoryManager.removeStock(id, quantity);
                     break;
                 }
 
                 case "12": {
-                    const client_id = await lerNumero("ID do cliente: ");
-                    const items: ItemPedido[] = [];
+                    const client_id = await readNumber("ID do cliente: ");
+                    const items: OrderItem[] = [];
 
                     console.log("Informe os produtos do pedido.");
                     console.log("Deixe o ID em branco para finalizar.");
 
                     while (true) {
-                        const resposta = await perguntar("ID do produto: ");
+                        const answer = await ask("ID do produto: ");
 
-                        if (!resposta) {
+                        if (!answer) {
                             break;
                         }
 
-                        const product_id = Number(resposta);
+                        const product_id = Number(answer);
 
                         if (!Number.isInteger(product_id) || product_id <= 0) {
                             throw new Error("ID de produto inválido.");
                         }
 
-                        const quantity = await lerNumero("Quantidade: ");
+                        const quantity = await readNumber("Quantidade: ");
                         items.push({ product_id, quantity });
                     }
 
@@ -257,41 +258,41 @@ async function executarSistema(): Promise<void> {
                         );
                     }
 
-                    await pedidos.cadastrar({ client_id, items });
+                    await orderManager.create({ client_id, items });
                     break;
                 }
 
                 case "13": {
-                    await pedidos.exibirPedidos();
+                    await orderManager.printOrders();
                     break;
                 }
 
                 case "14": {
-                    const id = await lerNumero(
+                    const id = await readNumber(
                         "ID do pedido que deseja cancelar: "
                     );
 
-                    await pedidos.cancelar(id);
+                    await orderManager.cancel(id);
                     break;
                 }
 
                 case "15": {
-                    const order_id = await lerNumero("ID do pedido: ");
+                    const order_id = await readNumber("ID do pedido: ");
 
                     console.log("Métodos: card, boleto ou pix");
-                    const metodo = await perguntar("Método de pagamento: ");
+                    const method = await ask("Método de pagamento: ");
 
-                    if (!["card", "boleto", "pix"].includes(metodo)) {
+                    if (!["card", "boleto", "pix"].includes(method)) {
                         throw new Error("Método de pagamento inválido.");
                     }
 
-                    const payment_method = metodo as "card" | "boleto" | "pix";
-                    const amount = await lerNumero(
+                    const payment_method = method as PaymentMethod;
+                    const amount = await readNumber(
                         "Valor do pagamento: ",
                         false
                     );
 
-                    await pagamentos.registrar({
+                    await paymentManager.register({
                         order_id,
                         payment_method,
                         amount
@@ -300,37 +301,37 @@ async function executarSistema(): Promise<void> {
                 }
 
                 case "16": {
-                    const resultado = await pagamentos.listar();
-                    console.table(resultado);
+                    const result = await paymentManager.list();
+                    console.table(result);
                     break;
                 }
 
                 case "17": {
-                    const id = await lerNumero("ID do cliente: ");
-                    const resultado = await clientes.consultarPorId(id);
+                    const id = await readNumber("ID do cliente: ");
+                    const result = await clientManager.findById(id);
 
-                    console.table([resultado]);
+                    console.table([result]);
                     break;
                 }
 
                 case "18": {
-                    const id = await lerNumero("ID do produto: ");
-                    const resultado = await produtos.consultarPorId(id);
+                    const id = await readNumber("ID do produto: ");
+                    const result = await productManager.findById(id);
 
-                    console.table([resultado]);
+                    console.table([result]);
                     break;
                 }
 
                 case "19": {
-                    const id = await lerNumero("ID do produto: ");
-                    const resultado = await inventario.consultarPorProduto(id);
+                    const id = await readNumber("ID do produto: ");
+                    const result = await inventoryManager.findByProduct(id);
 
-                    console.table([resultado]);
+                    console.table([result]);
                     break;
                 }
 
                 case "0":
-                    continuar = false;
+                    keepRunning = false;
                     console.log("Encerrando o sistema...");
                     break;
 
@@ -338,30 +339,30 @@ async function executarSistema(): Promise<void> {
                     console.log("Opção inválida. Tente novamente.");
             }
 
-        } catch (erro) {
+        } catch (error) {
             console.error(
                 "Não foi possível executar a operação:",
-                erro instanceof Error ? erro.message : erro
+                error instanceof Error ? error.message : error
             );
         }
     }
 }
 
 // Inicializa o sistema e encerra a conexão ao sair
-async function iniciarSistema(): Promise<void> {
+async function startApp(): Promise<void> {
     try {
         console.log("Iniciando o Virtual Store Manager...");
-        await testarConexao();
-        await executarSistema();
+        await testConnection();
+        await runMenu();
 
-    } catch (erro) {
-        console.error("Erro ao iniciar o sistema:", erro);
+    } catch (error) {
+        console.error("Erro ao iniciar o sistema:", error);
 
     } finally {
         terminal.close();
-        await conexao.end();
+        await pool.end();
         console.log("Sistema encerrado.");
     }
 }
 
-iniciarSistema();
+startApp();
